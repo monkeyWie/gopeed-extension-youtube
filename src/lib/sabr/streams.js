@@ -44,7 +44,7 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
   const decipheredServerAbrStreamingUrl = await prepared.yt.session.player.decipher(
     info.streaming_data.server_abr_streaming_url
   );
-  const adaptiveFormats = info.streaming_data.adaptive_formats.map((format) => buildSabrFormat(format));
+  const adaptiveFormats = info.streaming_data.adaptive_formats.map((format) => ({ ...buildSabrFormat(format), fps: format.fps }));
   const ustreamerConfig =
     info.player_config?.media_common_config?.media_ustreamer_request_config?.video_playback_ustreamer_config;
 
@@ -67,22 +67,26 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
 
   const selectedVideoFormat = selectVideoFormat(
     adaptiveFormats,
-    prepared.quality,
+    prepared.audioOnly ? 'lowest' : prepared.quality,
     {
       preferWebM: prepared.preferWebM,
-      preferMP4: !prepared.preferWebM,
+      preferMP4: prepared.preferMP4 ?? !prepared.preferWebM,
       preferH264: prepared.preferH264,
+      highFrameRate: prepared.highFrameRate,
     },
     {
       fallbackToBest: prepared.fallbackToBest,
+      requiredContainer: prepared.audioOnly ? undefined : prepared.requiredContainer,
     }
   );
 
   const selectedFormats = {
     videoFormat: selectedVideoFormat,
     audioFormat: selectAudioFormat(adaptiveFormats, prepared.audioPreference, {
-      preferMP4: !prepared.preferWebM,
+      preferMP4: prepared.preferMP4 ?? !prepared.preferWebM,
       preferWebM: prepared.preferWebM,
+      allowDubbed: prepared.allowDubbed,
+      allowAutoDubbed: prepared.allowAutoDubbed,
     }),
   };
   if (!selectedFormats.audioFormat) {
@@ -96,7 +100,7 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
     const streams = await sabr.start({
       videoFormat: selectedFormats.videoFormat,
       audioFormat: selectedFormats.audioFormat,
-      preferMP4: !prepared.preferWebM,
+      preferMP4: prepared.preferMP4 ?? !prepared.preferWebM,
       preferWebM: prepared.preferWebM,
       preferH264: prepared.preferH264,
       enabledTrackTypes,
@@ -156,6 +160,12 @@ export async function prepareSabrStreams({
   quality = '1080p',
   preferWebM = false,
   preferH264 = true,
+  preferMP4,
+  requiredContainer,
+  highFrameRate = false,
+  audioOnly = false,
+  allowDubbed = true,
+  allowAutoDubbed = true,
   fallbackToBest = false,
   audioPreference = 'original,auto',
   withPlayer = true,
@@ -177,6 +187,12 @@ export async function prepareSabrStreams({
     quality,
     preferWebM,
     preferH264,
+    preferMP4,
+    requiredContainer,
+    highFrameRate,
+    audioOnly,
+    allowDubbed,
+    allowAutoDubbed,
     fallbackToBest,
     audioPreference,
     poTokenExpression,

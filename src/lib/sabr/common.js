@@ -185,6 +185,11 @@ function compareByPreferences(a, b, preferences = {}) {
     return scoreDiff;
   }
 
+  if (preferences.highFrameRate) {
+    const difference = Number(b.fps || 0) - Number(a.fps || 0);
+    if (difference) return difference;
+  }
+
   const bitrateA = Number(a?.averageBitrate ?? a?.bitrate ?? 0);
   const bitrateB = Number(b?.averageBitrate ?? b?.bitrate ?? 0);
 
@@ -231,7 +236,8 @@ export function selectVideoFormat(formats, quality = '1080p', preferences = {}, 
     throw new MessageError('No video formats available');
   }
 
-  const videoFormats = formats.filter((format) => isVideoFormat(format));
+  const videoFormats = formats.filter((format) => isVideoFormat(format) &&
+    (!options.requiredContainer || format.mimeType.includes(options.requiredContainer)));
 
   if (videoFormats.length === 0) {
     throw new MessageError('No video formats available');
@@ -253,7 +259,8 @@ export function selectVideoFormat(formats, quality = '1080p', preferences = {}, 
 
     if (candidates.length === 0) {
       if (options.fallbackToBest) {
-        const selectedFallbackFormat = selectHighestVideoFormat(resolvedFormats, preferences);
+        const lower = options.requiredContainer ? resolvedFormats.filter((f) => f.resolutionValue <= parsedQuality.value) : [];
+        const selectedFallbackFormat = selectHighestVideoFormat(lower.length ? lower : resolvedFormats, preferences);
 
         if (selectedFallbackFormat) {
           return selectedFallbackFormat.format;

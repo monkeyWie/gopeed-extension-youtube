@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { mediaPreferences, outputSpec, wantsAssets, buildMediaFiles, publicMetadata } from '../src/lib/media.js';
 
 const browserSource = readFileSync(new URL('../src/lib/browser.js', import.meta.url), 'utf8').replace(/^export /gm, '');
 const browserScope = {};
@@ -9,7 +10,7 @@ vm.runInNewContext(browserSource, browserScope);
 
 const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
 class MessageError extends Error {}
-function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', available = true, missingFFmpeg = false, legacyFFmpeg = false, legacyHost = false, prepareError, playlist, streamError, metadataError, settings = {} } = {}) {
+function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', available = true, missingFFmpeg = false, legacyFFmpeg = false, legacyHost = false, prepareError, playlist, streamError, metadataError, video, mediaRuntime = false, settings = {} } = {}) {
   const events = {},
     openers = new Map(),
     revoked = [],
@@ -65,7 +66,23 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
         : {
             supportsInputFactory: !legacyFFmpeg,
             supportsProducerProgress: !legacyFFmpeg,
-            merge: ({ inputs }) => {
+            ...(mediaRuntime ? {
+              supportsSubtitleInput: true,
+              convertAudio: ({ inputs, format }) => {
+                calls.audioFormat = format;
+                return new ReadableStream({ async start(c) {
+                  try {
+                    const sources = await inputs({ signal: new AbortController().signal });
+                    calls.audioInputs = Object.keys(sources);
+                    const data = await new Response(sources.audio).arrayBuffer();
+                    c.enqueue(new Uint8Array(data)); c.close();
+                  } catch (e) { c.error(e); }
+                } });
+              },
+            } : {}),
+            merge: ({ inputs, format, withSubtitle }) => {
+              calls.mergeFormat = format;
+              calls.withSubtitle = withSubtitle;
               assert.equal(typeof inputs, 'function');
               const lifetime = new AbortController();
               let emitted = false;
@@ -74,8 +91,9 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
                   if (emitted) { lifetime.abort(); c.close(); return; }
                   emitted = true;
                   try {
-                    const { video, audio } = await inputs({ signal: lifetime.signal });
+                    const { video, audio, subtitle } = await inputs({ signal: lifetime.signal });
                     calls.inputs = [video, audio];
+                    calls.subtitle = subtitle;
                     if (streamError) throw streamError;
                     c.enqueue(new Uint8Array([1, 2]));
                   } catch (error) { lifetime.abort(); c.error(error instanceof MessageError ? error : new MessageError(error.message)); }
@@ -89,12 +107,14 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
   vm.runInNewContext(source, {
     getBrowserProfile: async () => ({ overrideUserAgent: browserScope.desktopUserAgent(browserUA) === browserUA ? undefined : browserScope.desktopUserAgent(browserUA) }),
     gopeed,
+    mediaPreferences, outputSpec, wantsAssets, buildMediaFiles,
+    assetStream: () => track(),
     syncWebViewCookies: async () => {},
     extractPlaylistId: () => (playlist ? 'PLtest' : null),
     resolvePlaylist: async () => playlist,
     resolveVideo: async () => {
       if (metadataError) throw metadataError;
-      return { title: 'Video: title' };
+      return video || { id: 'dQw4w9WgXcQ', title: 'Video: title', captions: [], thumbnails: [] };
     },
     MessageError,
     ReadableStream,
@@ -111,6 +131,7 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
           assert.equal(verification.player.id, 'test-player');
           return {
             info: { basic_info: { title: 'Video: title' } },
+            openAudioStream: async () => { calls.audioOnlyOpens = (calls.audioOnlyOpens || 0) + 1; return { stream: track(), abort: () => calls.aborts++ }; },
             openStreams: async () => {
               calls.opens++;
               return {
@@ -332,6 +353,7 @@ test('metadata resolution disables player parsing and uses only basic info', asy
     .replace(/^export /gm, '');
   const scope = {
     MessageError,
+    publicMetadata,
     extractVideoId: () => 'dQw4w9WgXcQ',
     createLocalApiInnertube: async (options) => {
       assert.equal(options.withPlayer, false);
@@ -390,4 +412,43 @@ test('older tasks without audio preference retain automatic selection', async ()
   await start(env, res);
   await new Response(await env.openers.get(res.files[0].req.url).open()).arrayBuffer();
   assert.equal(env.calls.audioPreference, 'auto');
+});
+
+
+test('audio-only output uses typed host conversion and requests no video stream', async () => {
+  const env = setup({ mediaRuntime: true, settings: { outputMode: 'mp3' } });
+  const res = await resolve(env);
+  assert.equal(res.files[0].name, 'Video_ title.mp3');
+  await start(env, res);
+  const blob = env.openers.get(res.files[0].req.url);
+  assert.equal(blob.options.contentType, 'audio/mpeg');
+  assert.equal((await new Response(await blob.open()).arrayBuffer()).byteLength, 2);
+  assert.equal(env.calls.audioFormat, 'mp3');
+  assert.deepEqual(Array.from(env.calls.audioInputs), ['audio']);
+  assert.equal(env.calls.audioOnlyOpens, 1);
+  assert.equal(env.calls.opens, 0);
+});
+
+test('older host reports an explicit upgrade error for audio conversion', async () => {
+  await assert.rejects(resolve(setup({ settings: { outputMode: 'mp3' } })), /audio conversion runtime/);
+});
+
+test('embedded and separate subtitle resources use host and blob paths respectively', async () => {
+  const video = { id: 'dQw4w9WgXcQ', title: 'Video', captions: [
+    { vss_id: '.en', language_code: 'en', base_url: 'https://www.youtube.com/api/timedtext?v=1' },
+  ], thumbnails: [] };
+  const settings = { subtitleMode: 'first', embedSubtitles: true, subtitleFormat: 'srt' };
+  const env = setup({ video, settings, mediaRuntime: true });
+  const res = await resolve(env);
+  assert.equal(res.files.length, 2);
+  await start(env, res);
+  const merged = env.openers.get(res.files[0].req.url);
+  await new Response(await merged.open()).arrayBuffer();
+  assert.equal(env.calls.withSubtitle, true);
+  assert.ok(env.calls.subtitle);
+  await env.events.onStart({ task: makeTask(res.files[1].req) });
+  const caption = env.openers.get(res.files[1].req.url);
+  assert.equal(caption.options.contentType, 'application/x-subrip');
+  assert.equal((await new Response(await caption.open()).arrayBuffer()).byteLength, 2);
+  await assert.rejects(resolve(setup({ video, settings })), /subtitle input support/);
 });

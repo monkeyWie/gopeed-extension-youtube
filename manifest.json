@@ -108,6 +108,161 @@
       "value": "original,auto"
     },
     {
+      "name": "allowDubbed",
+      "title": "Allow Dubbed Audio",
+      "description": "Allow alternate dubbed tracks when selecting an audio preference.",
+      "type": "boolean",
+      "value": true
+    },
+    {
+      "name": "allowAutoDubbed",
+      "title": "Allow Automatically Dubbed Audio",
+      "description": "Include automatic dubs in eligible audio tracks.",
+      "type": "boolean",
+      "value": true
+    },
+    {
+      "name": "outputMode",
+      "title": "Media Output",
+      "description": "Download video with audio, or audio only. Audio conversion requires the extended Gopeed runtime.",
+      "type": "string",
+      "value": "video",
+      "options": [
+        {
+          "label": "Video + audio",
+          "value": "video"
+        },
+        {
+          "label": "M4A (stream copy)",
+          "value": "m4a"
+        },
+        {
+          "label": "MP3",
+          "value": "mp3"
+        },
+        {
+          "label": "WebM audio",
+          "value": "webm-audio"
+        }
+      ]
+    },
+    {
+      "name": "videoFormat",
+      "title": "Video Format",
+      "description": "Prefer MP4 at the chosen resolution, require MP4, or use Matroska/WebM.",
+      "type": "string",
+      "value": "prefer-mp4",
+      "options": [
+        {
+          "label": "Prefer MP4",
+          "value": "prefer-mp4"
+        },
+        {
+          "label": "Force MP4 source",
+          "value": "force-mp4"
+        },
+        {
+          "label": "Matroska (MKV)",
+          "value": "mkv"
+        },
+        {
+          "label": "WebM",
+          "value": "webm"
+        }
+      ]
+    },
+    {
+      "name": "highFrameRate",
+      "title": "Prefer High Frame Rate",
+      "description": "Prefer higher frame rates within comparable video formats.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "subtitleMode",
+      "title": "Download Subtitles",
+      "description": "Download separately; optionally embed the first selected subtitle in a compatible video.",
+      "type": "string",
+      "value": "off",
+      "options": [
+        {
+          "label": "Off",
+          "value": "off"
+        },
+        {
+          "label": "First preferred language",
+          "value": "first"
+        },
+        {
+          "label": "All preferred languages",
+          "value": "matching"
+        },
+        {
+          "label": "All available tracks",
+          "value": "all"
+        }
+      ]
+    },
+    {
+      "name": "subtitleLanguages",
+      "title": "Subtitle Language Priorities",
+      "description": "Comma-separated language codes, e.g. zh-Hans,en. Manual tracks are preferred.",
+      "type": "string",
+      "value": "en"
+    },
+    {
+      "name": "autoSubtitles",
+      "title": "Include Automatic Captions",
+      "description": "Allow automatic caption tracks when no matching manual track is available or all tracks are requested.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "subtitleFormat",
+      "title": "Subtitle File Format",
+      "description": "Save source WebVTT or convert timed cues to SRT.",
+      "type": "string",
+      "value": "vtt",
+      "options": [
+        {
+          "label": "WebVTT",
+          "value": "vtt"
+        },
+        {
+          "label": "SRT",
+          "value": "srt"
+        }
+      ]
+    },
+    {
+      "name": "embedSubtitles",
+      "title": "Embed First Selected Subtitle",
+      "description": "Embed one selected SRT track in MP4 or MKV, in addition to separate subtitle files. Requires extended Gopeed runtime.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "saveThumbnail",
+      "title": "Save Thumbnail",
+      "description": "Download a separate high-resolution thumbnail when available.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "saveMetadata",
+      "title": "Save Metadata",
+      "description": "Save a JSON sidecar with public video metadata and chapters when available.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "filenameTemplate",
+      "title": "Filename Template",
+      "description": "Use {title}, {id}, {channel}, {index}; file extension is appended automatically.",
+      "type": "string",
+      "value": "{title}"
+    },
+    {
       "name": "cookie",
       "title": "YouTube Cookie (Optional)",
       "description": "Paste the Cookie request header from YouTube to use your account. Leave empty to download without signing in.",

@@ -50,7 +50,9 @@ test('merged download opens one SABR session carrying both tracks', async () => 
   assert.equal(sessions, 1);
   assert.equal(starts.length, 1);
   assert.equal(starts[0].enabledTrackTypes, 3);
-  assert.equal(starts[0].audioFormat, audio);
+  assert.equal(starts[0].audioFormat.audioTrackId, audio.audioTrackId);
+  assert.equal(starts[0].audioFormat.itag, audio.itag);
+  assert.equal(starts[0].audioFormat.language, audio.language);
   assert.equal(streams.videoStream, videoStream);
   assert.equal(streams.audioStream, audioStream);
   streams.abort();

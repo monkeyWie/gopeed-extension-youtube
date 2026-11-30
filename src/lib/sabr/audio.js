@@ -13,10 +13,11 @@ function matchesLanguage(format, priority) {
   return language === priority || (!priority.includes('-') && language.startsWith(priority + '-'));
 }
 
-export function selectAudioFormat(formats, preference = 'original,auto', { preferMP4 = true, preferWebM = false } = {}) {
+export function selectAudioFormat(formats, preference = 'original,auto', { preferMP4 = true, preferWebM = false, allowDubbed = true, allowAutoDubbed = true } = {}) {
   const candidates = formats.filter((f) => {
     const mime = (f.mimeType || '').toLowerCase();
-    return mime.startsWith('audio/') && (preferWebM ? mime.includes('webm') : !preferMP4 || mime.includes('mp4'));
+    return mime.startsWith('audio/') && (allowDubbed || (!f.isDubbed && !f.isAutoDubbed)) && (allowAutoDubbed || !f.isAutoDubbed) &&
+      (preferWebM ? mime.includes('webm') : !preferMP4 || mime.includes('mp4'));
   });
   const priorities = String(preference).split(',').map(normalize).filter(Boolean);
   for (const priority of priorities) {
