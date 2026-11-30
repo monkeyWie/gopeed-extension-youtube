@@ -236,8 +236,10 @@ export function selectVideoFormat(formats, quality = '1080p', preferences = {}, 
     throw new MessageError('No video formats available');
   }
 
-  const videoFormats = formats.filter((format) => isVideoFormat(format) &&
-    (!options.requiredContainer || format.mimeType.includes(options.requiredContainer)));
+  const videoFormats = formats.filter(
+    (format) =>
+      isVideoFormat(format) && (!options.requiredContainer || format.mimeType.includes(options.requiredContainer))
+  );
 
   if (videoFormats.length === 0) {
     throw new MessageError('No video formats available');
@@ -259,7 +261,9 @@ export function selectVideoFormat(formats, quality = '1080p', preferences = {}, 
 
     if (candidates.length === 0) {
       if (options.fallbackToBest) {
-        const lower = options.requiredContainer ? resolvedFormats.filter((f) => f.resolutionValue <= parsedQuality.value) : [];
+        const lower = options.requiredContainer
+          ? resolvedFormats.filter((f) => f.resolutionValue <= parsedQuality.value)
+          : [];
         const selectedFallbackFormat = selectHighestVideoFormat(lower.length ? lower : resolvedFormats, preferences);
 
         if (selectedFallbackFormat) {

@@ -4,6 +4,23 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { selectAudioFormat } from '../src/lib/sabr/audio.js';
 
+function varint(value) {
+  const bytes = [];
+  while (value > 0x7f) {
+    bytes.push((value & 0x7f) | 0x80);
+    value >>>= 7;
+  }
+  bytes.push(value);
+  return Buffer.from(bytes);
+}
+function field(number, value) {
+  return Buffer.concat([varint((number << 3) | 2), varint(value.length), value]);
+}
+function xtags(audioContent) {
+  const pair = Buffer.concat([field(1, Buffer.from('acont')), field(2, Buffer.from(audioContent))]);
+  return Buffer.concat([field(1, pair)]).toString('base64url');
+}
+
 test('merged download opens one SABR session carrying both tracks', async () => {
   const source = readFileSync(new URL('../src/lib/sabr/streams.js', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '')
@@ -12,8 +29,23 @@ test('merged download opens one SABR session carrying both tracks', async () => 
   let sessions = 0;
   let aborted = 0;
   const video = { itag: 137 };
-  const audio = { itag: 140, audioTrackId: 'en.0', mimeType: 'audio/mp4', language: 'en', isOriginal: true };
-  const dub = { itag: 140, audioTrackId: 'pl.1', mimeType: 'audio/mp4', language: 'pl', isDubbed: true, bitrate: 256000 };
+  const audio = {
+    itag: 140,
+    audioTrackId: 'en.0',
+    mimeType: 'audio/mp4',
+    language: 'en',
+    isOriginal: true,
+    xtags: xtags('original'),
+  };
+  const dub = {
+    itag: 140,
+    audioTrackId: 'pl.1',
+    mimeType: 'audio/mp4',
+    language: 'pl',
+    isDubbed: true,
+    xtags: xtags('dubbed'),
+    bitrate: 256000,
+  };
   const videoStream = new ReadableStream();
   const audioStream = new ReadableStream();
   const scope = {
@@ -28,9 +60,16 @@ test('merged download opens one SABR session carrying both tracks', async () => 
     selectVideoFormat: () => video,
     selectAudioFormat,
     BoundedSabrStream: class {
-      constructor() { sessions++; }
-      async start(options) { starts.push(options); return { videoStream, audioStream }; }
-      abort() { aborted++; }
+      constructor() {
+        sessions++;
+      }
+      async start(options) {
+        starts.push(options);
+        return { videoStream, audioStream };
+      }
+      abort() {
+        aborted++;
+      }
     },
   };
   vm.runInNewContext(source, scope);
@@ -38,10 +77,18 @@ test('merged download opens one SABR session carrying both tracks', async () => 
     __sabrPrepared: true,
     videoId: 'example',
     yt: {
-      session: { context: { client: { clientName: 'WEB', clientVersion: 'test' } }, player: { decipher: async (url) => url } },
+      session: {
+        context: { client: { clientName: 'WEB', clientVersion: 'test' } },
+        player: { decipher: async (url) => url },
+      },
       getInfo: async () => ({
-        streaming_data: { server_abr_streaming_url: 'https://example.test/sabr', adaptive_formats: [video, dub, audio] },
-        player_config: { media_common_config: { media_ustreamer_request_config: { video_playback_ustreamer_config: 'config' } } },
+        streaming_data: {
+          server_abr_streaming_url: 'https://example.test/sabr',
+          adaptive_formats: [video, dub, audio],
+        },
+        player_config: {
+          media_common_config: { media_ustreamer_request_config: { video_playback_ustreamer_config: 'config' } },
+        },
       }),
     },
   };

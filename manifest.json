@@ -31,18 +31,14 @@
     {
       "event": "onStart",
       "match": {
-        "labels": [
-          "monkeyWie@youtube"
-        ]
+        "labels": ["monkeyWie@youtube"]
       },
       "entry": "dist/index.js"
     },
     {
       "event": "onError",
       "match": {
-        "labels": [
-          "monkeyWie@youtube"
-        ]
+        "labels": ["monkeyWie@youtube"]
       },
       "entry": "dist/index.js"
     }
@@ -110,16 +106,16 @@
     {
       "name": "allowDubbed",
       "title": "Allow Dubbed Audio",
-      "description": "Allow alternate dubbed tracks when selecting an audio preference.",
+      "description": "Allow YouTube-marked dubbed tracks. Off by default so the automatic fallback does not silently choose a known dub.",
       "type": "boolean",
-      "value": true
+      "value": false
     },
     {
       "name": "allowAutoDubbed",
       "title": "Allow Automatically Dubbed Audio",
-      "description": "Include automatic dubs in eligible audio tracks.",
+      "description": "Allow YouTube-marked automatically dubbed tracks. Requires Allow Dubbed Audio to be enabled.",
       "type": "boolean",
-      "value": true
+      "value": false
     },
     {
       "name": "outputMode",
@@ -245,6 +241,13 @@
       "name": "saveThumbnail",
       "title": "Save Thumbnail",
       "description": "Download a separate high-resolution thumbnail when available.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "embedChapters",
+      "title": "Embed Video Chapters",
+      "description": "Embed available YouTube chapters in MP4 or MKV outputs. Chapter availability depends on the source video.",
       "type": "boolean",
       "value": false
     },

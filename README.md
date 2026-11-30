@@ -22,11 +22,11 @@ Open the `Gopeed` extension page, enter `https://github.com/monkeyWie/gopeed-ext
 
 Open Gopeed's **Create Task** panel, paste a YouTube URL, and click **Download**. The following three URL formats are supported (replace the placeholder IDs with those from your actual link):
 
-| Type | Example URL |
-| --- | --- |
-| Video | `https://www.youtube.com/watch?v=VIDEO_ID` |
+| Type     | Example URL                                         |
+| -------- | --------------------------------------------------- |
+| Video    | `https://www.youtube.com/watch?v=VIDEO_ID`          |
 | Playlist | `https://www.youtube.com/playlist?list=PLAYLIST_ID` |
-| Shorts | `https://www.youtube.com/shorts/VIDEO_ID` |
+| Shorts   | `https://www.youtube.com/shorts/VIDEO_ID`           |
 
 For a playlist, select the videos you want to download in the panel.
 
@@ -45,30 +45,31 @@ Choose your preferred resolution in the extension settings. Enable **Fallback to
 ### Audio Track Preference
 
 Configure a comma-separated priority list once in the extension settings.
-The default `original,auto` prefers original audio as identified by the available YouTube metadata, then falls back to the previous automatic selection. Use e.g. `en,original,auto` to prefer English or `zh-Hans,en,original` to try Simplified Chinese, English, then original audio.
+The default `original,auto` prefers original audio only when YouTube explicitly marks the `acont=original` XTag; it does not trust the upstream parser’s inferred `isOriginal` flag when that metadata is absent. Dubbed and auto-dubbed tracks are excluded by default, so the automatic fallback only considers tracks not marked as dubs. Enable the corresponding settings if you want those tracks. Use e.g. `en,original,auto` to prefer English or `zh-Hans,en,original` to try Simplified Chinese, English, then original audio.
 Omit `auto` to report an error when no compatible track matches. Preferences are stored at task resolution and reused on start/retry, including playlist entries. Existing tasks without the new setting retain automatic selection. The default MP4 compatibility policy is unchanged.
 
 ### Media download preferences
 
 All settings are global, snapshotted when a task is resolved, and reused for retries, playlist entries and automated downloads. No per-download prompt is required.
 
-| Setting | Behavior |
-| --- | --- |
-| Media Output | Video + audio, M4A (AAC stream copy), MP3, or WebM audio. |
-| Video Format | Prefer MP4, require MP4 source streams, or choose MKV/WebM. |
-| Prefer High Frame Rate | Prefer higher FPS among otherwise comparable formats. |
-| Allow Dubbed / Automatically Dubbed Audio | Filter eligible audio tracks before applying language priority. |
-| Download Subtitles | Off, first preferred language, all matching languages, or all tracks. |
-| Subtitle Language Priorities | Ordered comma-separated language tags; human captions preferred. |
-| Include Automatic Captions | Include ASR tracks when requested. |
-| Subtitle File Format | WebVTT or SRT (converted from WebVTT cues). |
-| Embed First Selected Subtitle | Embed the first selected track in supported containers, while retaining sidecars. |
-| Save Thumbnail / Metadata | Optional image and public JSON metadata (including available chapters). |
-| Filename Template | Use {title}, {id}, {channel}, {index}; playlist numbering remains by default. |
+| Setting                                   | Behavior                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| Media Output                              | Video + audio, M4A (AAC stream copy), MP3, or WebM audio.                     |
+| Video Format                              | Prefer MP4, require MP4 source streams, or choose MKV/WebM.                   |
+| Prefer High Frame Rate                    | Prefer higher FPS among otherwise comparable formats.                         |
+| Allow Dubbed / Automatically Dubbed Audio | Filter eligible audio tracks before applying language priority.               |
+| Download Subtitles                        | Off, first preferred language, all matching languages, or all tracks.         |
+| Subtitle Language Priorities              | Ordered comma-separated language tags; human captions preferred.              |
+| Include Automatic Captions                | Include ASR tracks when requested.                                            |
+| Subtitle File Format                      | WebVTT or SRT (converted from WebVTT cues).                                   |
+| Embed First Selected Subtitle             | Embed the first selected track in MP4/MKV, while retaining sidecars.          |
+| Embed Chapters                            | Embed available chapter markers in MP4/MKV.                                   |
+| Save Thumbnail / Metadata                 | Optional image and public JSON metadata (including available chapters).       |
+| Filename Template                         | Use {title}, {id}, {channel}, {index}; playlist numbering remains by default. |
 
-Audio-only conversion and embedded subtitles need the extended host FFmpeg runtime (see [Gopeed PR #1720](https://github.com/GopeedLab/gopeed/pull/1720)). Older hosts retain the default download path, and unsupported operations report an explicit upgrade error. Standalone subtitles, metadata and thumbnails remain separate resources. Media assets are resolved again on retry and restricted to HTTPS YouTube/YouTube image endpoints. No account credentials are saved in task metadata.
+Audio-only conversion, embedded subtitles and chapter metadata need the extended host FFmpeg runtime (see [Gopeed PR #1720](https://github.com/GopeedLab/gopeed/pull/1720)). Older hosts retain the default download path, and unsupported operations report an explicit upgrade error. Standalone subtitles, metadata and thumbnails remain separate resources. Media assets are resolved again on retry and restricted to HTTPS YouTube/YouTube image endpoints. No account credentials are saved in task metadata.
 
-Container selection is stream-copy except for explicit MP3 conversion and MP4 subtitle encoding; device playback compatibility depends on the source codecs. Availability of captions, audio tracks, thumbnail sizes and chapters depends on YouTube and the video.
+Container selection is stream-copy except for explicit MP3 conversion and MP4 subtitle encoding and chapter metadata; device playback compatibility depends on the source codecs. Availability of captions, audio tracks, thumbnail sizes and chapters depends on YouTube and the video.
 
 ## Useful Links
 

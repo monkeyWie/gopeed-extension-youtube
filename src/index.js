@@ -42,8 +42,10 @@ async function executePoTokenExpression(expression, signal) {
   checkCancelled(signal);
   const page = await gopeed.runtime.webview.open(options);
   let closing;
-  const close = () => closing ||= page.close();
-  const onAbort = () => { void close().catch(() => {}); };
+  const close = () => (closing ||= page.close());
+  const onAbort = () => {
+    void close().catch(() => {});
+  };
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     checkCancelled(signal);
@@ -111,6 +113,7 @@ async function prepareSession(labels, spec, signal) {
     requiredContainer: spec.preferWebM ? 'webm' : spec.forceMP4 ? 'mp4' : undefined,
     highFrameRate: labels.highFrameRate === 'true',
     audioOnly: spec.audioOnly === true,
+    strictAudioContainer: spec.strictAudioContainer === true,
     allowDubbed: labels.allowDubbed !== 'false',
     allowAutoDubbed: labels.allowAutoDubbed !== 'false',
     fallbackToBest: labels.fallbackToBest === 'true',
@@ -129,7 +132,14 @@ function requireMediaOperation(labels) {
     throw new MessageError('Audio-only output requires a Gopeed build with the audio conversion runtime.');
   }
   if (labels.embedCaption === 'true' && gopeed.runtime.ffmpeg.supportsSubtitleInput !== true) {
-    throw new MessageError('Embedded subtitles require a Gopeed build with subtitle input support. Select separate subtitles instead.');
+    throw new MessageError(
+      'Embedded subtitles require a Gopeed build with subtitle input support. Select separate subtitles instead.'
+    );
+  }
+  if (labels.chapters?.length && gopeed.runtime.ffmpeg.supportsChapters !== true) {
+    throw new MessageError(
+      'Embedded chapters require a Gopeed build with chapter metadata support. Disable Embed Chapters or upgrade Gopeed.'
+    );
   }
 }
 
@@ -148,6 +158,7 @@ async function createMergedURL(labels) {
       const options = {
         format: spec.format,
         ...(labels.embedCaption === 'true' ? { withSubtitle: true } : {}),
+        ...(labels.chapters ? { chapters: JSON.parse(labels.chapters) } : {}),
         inputs: userFacing(async ({ signal }) => {
           // Inputs download to temporary chunks while FFmpeg waits for capacity.
           const session = await prepareSession(labels, spec, signal);
@@ -160,7 +171,8 @@ async function createMergedURL(labels) {
           signal.addEventListener('abort', stop, { once: true });
           if (spec.audioOnly) return { audio: producer.stream };
           const inputs = { video: producer.videoStream, audio: producer.audioStream };
-          if (labels.embedCaption === 'true') inputs.subtitle = assetStream({ ...labels, type: 'caption', subtitleFormat: 'srt' });
+          if (labels.embedCaption === 'true')
+            inputs.subtitle = assetStream({ ...labels, type: 'caption', subtitleFormat: 'srt' });
           return inputs;
         }),
       };
@@ -172,9 +184,14 @@ async function createMergedURL(labels) {
 
 async function createMediaURL(labels) {
   if (labels.type === 'merged') return createMergedURL(labels);
-  const contentType = labels.type === 'metadata' ? 'application/json' :
-    labels.type === 'thumbnail' ? 'image/' + (labels.thumbnailExtension === 'jpg' ? 'jpeg' : labels.thumbnailExtension) :
-    labels.subtitleFormat === 'srt' ? 'application/x-subrip' : 'text/vtt';
+  const contentType =
+    labels.type === 'metadata'
+      ? 'application/json'
+      : labels.type === 'thumbnail'
+      ? 'image/' + (labels.thumbnailExtension === 'jpg' ? 'jpeg' : labels.thumbnailExtension)
+      : labels.subtitleFormat === 'srt'
+      ? 'application/x-subrip'
+      : 'text/vtt';
   return await gopeed.runtime.blob.createObjectURL(() => assetStream(labels), { contentType, range: false });
 }
 
@@ -189,8 +206,14 @@ async function playlistFiles(playlist, preferences) {
       const input = 'https://www.youtube.com/watch?v=' + video.id;
       let details = video;
       if (wantsAssets(preferences)) {
-        try { details = { ...video, ...await resolveVideo(input, preferences.saveMetadata === 'true') }; }
-        catch (_) { /* a missing optional asset does not block the entire playlist */ }
+        try {
+          details = {
+            ...video,
+            ...(await resolveVideo(input, preferences.saveMetadata === 'true' || preferences.embedChapters === 'true')),
+          };
+        } catch (_) {
+          /* a missing optional asset does not block the entire playlist */
+        }
       }
       files[i] = buildMediaFiles(details, { ...preferences, input }, true);
     }
@@ -242,7 +265,10 @@ gopeed.events.onResolve(
       return;
     }
 
-    const video = await resolveVideo(input, preferences.saveMetadata === 'true');
+    const video = await resolveVideo(
+      input,
+      preferences.saveMetadata === 'true' || preferences.embedChapters === 'true'
+    );
     const files = buildMediaFiles(video, { ...preferences, input });
     requireMediaOperation(files[0].req.labels);
     ctx.res = { range: false, files };

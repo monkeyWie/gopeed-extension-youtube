@@ -44,7 +44,10 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
   const decipheredServerAbrStreamingUrl = await prepared.yt.session.player.decipher(
     info.streaming_data.server_abr_streaming_url
   );
-  const adaptiveFormats = info.streaming_data.adaptive_formats.map((format) => ({ ...buildSabrFormat(format), fps: format.fps }));
+  const adaptiveFormats = info.streaming_data.adaptive_formats.map((format) => ({
+    ...buildSabrFormat(format),
+    fps: format.fps,
+  }));
   const ustreamerConfig =
     info.player_config?.media_common_config?.media_ustreamer_request_config?.video_playback_ustreamer_config;
 
@@ -87,6 +90,7 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
       preferWebM: prepared.preferWebM,
       allowDubbed: prepared.allowDubbed,
       allowAutoDubbed: prepared.allowAutoDubbed,
+      strictContainer: prepared.strictAudioContainer,
     }),
   };
   if (!selectedFormats.audioFormat) {
@@ -164,6 +168,7 @@ export async function prepareSabrStreams({
   requiredContainer,
   highFrameRate = false,
   audioOnly = false,
+  strictAudioContainer = false,
   allowDubbed = true,
   allowAutoDubbed = true,
   fallbackToBest = false,
@@ -191,6 +196,7 @@ export async function prepareSabrStreams({
     requiredContainer,
     highFrameRate,
     audioOnly,
+    strictAudioContainer,
     allowDubbed,
     allowAutoDubbed,
     fallbackToBest,
