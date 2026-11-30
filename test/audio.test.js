@@ -133,3 +133,32 @@ test('unknown length-delimited XTag fields are skipped without losing synchroniz
   };
   assert.equal(selectAudioFormat([tagged], 'original'), tagged);
 });
+
+test('BCP 47 language priorities match more specific subtags', () => {
+  const simplified = { ...original, language: 'zh-Hans-CN', audioTrackId: 'zh-Hans-CN.0', xtags: xtags('original') };
+  assert.equal(selectAudioFormat([simplified], 'zh-Hans'), simplified);
+  assert.equal(selectAudioFormat([simplified], 'zh-Hant'), undefined);
+});
+
+test('descriptive and secondary tracks are opt-in and independent of dubbed tracks', () => {
+  const descriptive = {
+    ...original,
+    isOriginal: false,
+    isDescriptive: true,
+    language: 'en',
+    xtags: xtags('descriptive'),
+  };
+  const secondary = { ...original, isOriginal: false, isSecondary: true, language: 'en', xtags: xtags('secondary') };
+  assert.equal(
+    selectAudioFormat([descriptive, secondary], 'auto', { allowDescriptiveAudio: false, allowSecondaryAudio: false }),
+    undefined
+  );
+  assert.equal(
+    selectAudioFormat([descriptive, secondary], 'auto', { allowDescriptiveAudio: true, allowSecondaryAudio: false }),
+    descriptive
+  );
+  assert.equal(
+    selectAudioFormat([descriptive, secondary], 'auto', { allowDescriptiveAudio: false, allowSecondaryAudio: true }),
+    secondary
+  );
+});

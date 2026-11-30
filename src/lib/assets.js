@@ -13,10 +13,13 @@ async function readAsset(response) {
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;
+  let done = false;
   try {
-    while (true) {
-      const { done, value } = await reader.read();
+    while (!done) {
+      const result = await reader.read();
+      done = result.done;
       if (done) break;
+      const value = result.value;
       size += value.byteLength;
       if (size > MAX_ASSET_BYTES) throw new MessageError('Media asset exceeds size limit.');
       chunks.push(value);
@@ -45,7 +48,11 @@ async function readAsset(response) {
 export async function assetBytes(labels, signal) {
   const video = await resolveVideo(labels.input, labels.type === 'metadata');
   if (signal.aborted) throw new Error('Cancelled');
-  if (labels.type === 'metadata') return new TextEncoder().encode(JSON.stringify(video.metadata, null, 2) + '\n');
+  if (labels.type === 'metadata') {
+    const bytes = new TextEncoder().encode(JSON.stringify(video.metadata, null, 2) + '\n');
+    if (bytes.byteLength > MAX_ASSET_BYTES) throw new MessageError('Metadata exceeds size limit.');
+    return bytes;
+  }
   const request = browserFetch(await getBrowserUserAgent());
   if (labels.type === 'thumbnail') {
     const thumbnail = thumbnailSpec(

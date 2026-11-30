@@ -105,3 +105,75 @@ test('merged download opens one SABR session carrying both tracks', async () => 
   streams.abort();
   assert.equal(aborted, 1);
 });
+
+test('audio-only uses a minimal ABR video descriptor but enables only the audio track', async () => {
+  const source = readFileSync(new URL('../src/lib/sabr/streams.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\n/gm, '')
+    .replace(/^export /gm, '');
+  const starts = [];
+  let expectedAudioStream;
+  const video = { itag: 137, mimeType: 'video/mp4', width: 1920, height: 1080 };
+  const lowVideo = { itag: 18, mimeType: 'video/mp4', width: 640, height: 360 };
+  const audio = {
+    itag: 140,
+    audioTrackId: 'en.0',
+    mimeType: 'audio/mp4',
+    language: 'en',
+    xtags: xtags('original'),
+    isOriginal: true,
+  };
+  const scope = {
+    URL,
+    MessageError: Error,
+    Constants: { CLIENT_NAME_IDS: { WEB: 1 } },
+    Utils: { generateRandomString: () => 'audio-only-cpn' },
+    EnabledTrackTypes: { VIDEO_AND_AUDIO: 3, VIDEO_ONLY: 1, AUDIO_ONLY: 2 },
+    browserFetch: () => async () => {},
+    getBrowserUserAgent: async () => 'browser-ua',
+    buildSabrFormat: (format) => format,
+    selectVideoFormat: (formats, quality) => {
+      assert.equal(quality, 'lowest');
+      return lowVideo;
+    },
+    selectAudioFormat,
+    BoundedSabrStream: class {
+      constructor() {
+        this.videoStream = {};
+        this.audioStream = {};
+        expectedAudioStream = this.audioStream;
+      }
+      async start(options) {
+        starts.push(options);
+        return { videoStream: this.videoStream, audioStream: this.audioStream };
+      }
+      abort() {}
+    },
+  };
+  vm.runInNewContext(source, scope);
+  const prepared = {
+    __sabrPrepared: true,
+    videoId: 'example',
+    audioOnly: true,
+    quality: '1080p',
+    yt: {
+      session: {
+        context: { client: { clientName: 'WEB', clientVersion: 'test' } },
+        player: { decipher: async (url) => url },
+      },
+      getInfo: async () => ({
+        streaming_data: {
+          server_abr_streaming_url: 'https://example.test/sabr',
+          adaptive_formats: [video, lowVideo, audio],
+        },
+        player_config: {
+          media_common_config: { media_ustreamer_request_config: { video_playback_ustreamer_config: 'config' } },
+        },
+      }),
+    },
+  };
+  const session = await scope.preparePreparedSabrSession(prepared, 'token');
+  const opened = await session.openAudioStream();
+  assert.equal(starts[0].videoFormat, lowVideo);
+  assert.equal(starts[0].enabledTrackTypes, 2);
+  assert.equal(opened.stream, expectedAudioStream);
+});

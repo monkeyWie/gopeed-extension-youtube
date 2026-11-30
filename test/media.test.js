@@ -7,8 +7,10 @@ import {
   selectCaptions,
   thumbnailSpec,
   safeFilename,
+  mediaStem,
   publicMetadata,
   buildMediaFiles,
+  normalizeChapters,
 } from '../src/lib/media.js';
 import { captionURL, formatCaption, vttToSrt } from '../src/lib/asset-format.js';
 import { selectAudioFormat } from '../src/lib/sabr/audio.js';
@@ -45,6 +47,8 @@ test('old settings preserve MP4 with no optional asset requests', () => {
   assert.equal(outputSpec(p).extension, 'mp4');
   assert.equal(p.allowDubbed, 'false');
   assert.equal(p.allowAutoDubbed, 'false');
+  assert.equal(p.allowDescriptiveAudio, 'false');
+  assert.equal(p.allowSecondaryAudio, 'false');
   assert.equal(wantsAssets(p), false);
   assert.equal(buildMediaFiles({ title: 'Example' }, { ...p, input: 'url' }).length, 1);
 });
@@ -62,6 +66,9 @@ test('caption priorities prefer manual tracks, deduplicate and respect opt-in', 
   );
   assert.equal(selectCaptions(tracks, mediaPreferences({ subtitleMode: 'all' })).length, 2);
   assert.equal(selectCaptions(tracks, mediaPreferences({ subtitleMode: 'all', autoSubtitles: true })).length, 3);
+  assert.deepEqual(selectCaptions(tracks, mediaPreferences({ subtitleMode: 'first', subtitleLanguages: 'zh-Hans' })), [
+    tracks[2],
+  ]);
 });
 
 test('output formats and capabilities are selected without changing the default', () => {
@@ -78,8 +85,9 @@ test('output formats and capabilities are selected without changing the default'
   }
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'force-mp4' })).forceMP4, true);
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'force-mp4' })).strictAudioContainer, true);
-  assert.equal(outputSpec(mediaPreferences({ videoFormat: 'mkv' })).format, 'mkv');
+  assert.equal(outputSpec(mediaPreferences({ videoFormat: 'mkv' })).format, 'matroska');
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'webm' })).preferWebM, true);
+  assert.equal(outputSpec(mediaPreferences({ videoFormat: 'mkv' })).extension, 'mkv');
 });
 
 test('asset resources share snapshotted preferences and do not embed on incompatible output', () => {
@@ -120,6 +128,10 @@ test('asset resources share snapshotted preferences and do not embed on incompat
   for (const incompatible of [{ outputMode: 'mp3' }, { videoFormat: 'webm' }]) {
     assert.equal(buildMediaFiles(v, { ...p, ...incompatible, input: 'url' })[0].req.labels.embedCaption, undefined);
   }
+  const mkv = buildMediaFiles(v, { ...p, videoFormat: 'mkv', input: 'url' });
+  assert.equal(mkv[0].name.endsWith('.mkv'), true);
+  assert.equal(mkv[0].req.labels.embedCaption, 'true');
+  assert.ok(mkv[0].req.labels.chapters);
 });
 
 test('caption conversion validates timestamps, skips metadata and preserves basic styling', () => {
@@ -145,6 +157,7 @@ test('only intended HTTPS asset URLs are eligible; thumbnail quality is determin
     'https://www.youtube.com.evil.invalid/api/timedtext',
     'https://www.youtube.com/other',
     'https://user@www.youtube.com/api/timedtext',
+    'https://www.youtube.com:8443/api/timedtext',
   ]) {
     assert.throws(() => captionURL({ base_url }), /Invalid/);
   }
@@ -202,4 +215,24 @@ test('dub policy excludes automatically dubbed audio when alternate dubs are dis
   };
   assert.equal(selectAudioFormat([dubbed, original], 'zh,original', { allowDubbed: false }), original);
   assert.equal(selectAudioFormat([dubbed, original], 'zh,original', { allowAutoDubbed: false }), original);
+});
+
+test('chapter labels are bounded, ordered, UTF-8 safe and compatible with host limits', () => {
+  const huge = normalizeChapters([
+    { startMs: 0, endMs: 100, title: '😀'.repeat(5000) },
+    { startMs: 90, endMs: 200, title: 'overlap' },
+    { startMs: 200, endMs: 300, title: 'next' },
+  ]);
+  assert.equal(huge.length, 2);
+  assert.ok(new TextEncoder().encode(huge[0].title).byteLength <= 4096);
+  assert.deepEqual(huge[1], { startMs: 200, endMs: 300, title: 'next' });
+  assert.equal(normalizeChapters([{ startMs: 0, endMs: 100, title: 'x' }])[0].title, 'x');
+  assert.equal(normalizeChapters([{ startMs: 0, endMs: 100, title: 'x'.repeat(4096) }]).length, 1);
+  assert.equal(normalizeChapters([{ startMs: 0, endMs: 100, title: 'x'.repeat(4097) }])[0].title.length, 4096);
+});
+
+test('playlist filename prefix is included in the final byte budget', () => {
+  const stem = mediaStem({ title: 'x'.repeat(300), index: 123456 }, mediaPreferences(), true);
+  assert.ok(new TextEncoder().encode(stem).byteLength <= 180);
+  assert.ok(stem.startsWith('123456. '));
 });

@@ -118,6 +118,20 @@
       "value": false
     },
     {
+      "name": "allowDescriptiveAudio",
+      "title": "Allow Descriptive Audio",
+      "description": "Include YouTube-marked descriptive narration tracks in audio selection.",
+      "type": "boolean",
+      "value": false
+    },
+    {
+      "name": "allowSecondaryAudio",
+      "title": "Allow Secondary Audio Tracks",
+      "description": "Include YouTube-marked secondary audio tracks in audio selection.",
+      "type": "boolean",
+      "value": false
+    },
+    {
       "name": "outputMode",
       "title": "Media Output",
       "description": "Download video with audio, or audio only. Audio conversion requires the extended Gopeed runtime.",
@@ -233,7 +247,7 @@
     {
       "name": "embedSubtitles",
       "title": "Embed First Selected Subtitle",
-      "description": "Embed one selected SRT track in MP4 or MKV, in addition to separate subtitle files. Requires extended Gopeed runtime.",
+      "description": "Embed the first selected subtitle in MP4/MKV, in addition to separate subtitle files. Requires Download Subtitles to be enabled and the extended Gopeed runtime.",
       "type": "boolean",
       "value": false
     },

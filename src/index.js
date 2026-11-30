@@ -116,6 +116,8 @@ async function prepareSession(labels, spec, signal) {
     strictAudioContainer: spec.strictAudioContainer === true,
     allowDubbed: labels.allowDubbed !== 'false',
     allowAutoDubbed: labels.allowAutoDubbed !== 'false',
+    allowDescriptiveAudio: labels.allowDescriptiveAudio !== 'false',
+    allowSecondaryAudio: labels.allowSecondaryAudio !== 'false',
     fallbackToBest: labels.fallbackToBest === 'true',
     audioPreference: labels.audioPreference || 'auto',
     withPlayer: false,

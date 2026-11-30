@@ -68,6 +68,9 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
     fetch: browserFetch(await getBrowserUserAgent()),
   };
 
+  // SabrStream's ABR state still requires a video format descriptor for
+  // AUDIO_ONLY requests. Select the lowest descriptor, then disable the video
+  // track at start(); it is never downloaded or forwarded to FFmpeg.
   const selectedVideoFormat = selectVideoFormat(
     adaptiveFormats,
     prepared.audioOnly ? 'lowest' : prepared.quality,
@@ -90,6 +93,8 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
       preferWebM: prepared.preferWebM,
       allowDubbed: prepared.allowDubbed,
       allowAutoDubbed: prepared.allowAutoDubbed,
+      allowDescriptiveAudio: prepared.allowDescriptiveAudio,
+      allowSecondaryAudio: prepared.allowSecondaryAudio,
       strictContainer: prepared.strictAudioContainer,
     }),
   };
@@ -171,6 +176,8 @@ export async function prepareSabrStreams({
   strictAudioContainer = false,
   allowDubbed = true,
   allowAutoDubbed = true,
+  allowDescriptiveAudio = true,
+  allowSecondaryAudio = true,
   fallbackToBest = false,
   audioPreference = 'original,auto',
   withPlayer = true,
@@ -199,6 +206,8 @@ export async function prepareSabrStreams({
     strictAudioContainer,
     allowDubbed,
     allowAutoDubbed,
+    allowDescriptiveAudio,
+    allowSecondaryAudio,
     fallbackToBest,
     audioPreference,
     poTokenExpression,

@@ -90,20 +90,30 @@ function isOriginal(format) {
 
 function matchesLanguage(format, priority) {
   const language = normalize(format.language);
-  return language === priority || (!priority.includes('-') && language.startsWith(priority + '-'));
+  return language === priority || language.startsWith(priority + '-');
 }
 
 export function selectAudioFormat(
   formats,
   preference = 'original,auto',
-  { preferMP4 = true, preferWebM = false, strictContainer = false, allowDubbed = true, allowAutoDubbed = true } = {}
+  {
+    preferMP4 = true,
+    preferWebM = false,
+    strictContainer = false,
+    allowDubbed = true,
+    allowAutoDubbed = true,
+    allowDescriptiveAudio = true,
+    allowSecondaryAudio = true,
+  } = {}
 ) {
   const eligible = formats.filter((f) => {
     const mime = (f.mimeType || '').toLowerCase();
     return (
       mime.startsWith('audio/') &&
       (allowDubbed || (!f.isDubbed && !f.isAutoDubbed)) &&
-      (allowAutoDubbed || !f.isAutoDubbed)
+      (allowAutoDubbed || !f.isAutoDubbed) &&
+      (allowDescriptiveAudio || !f.isDescriptive) &&
+      (allowSecondaryAudio || !f.isSecondary)
     );
   });
   const preferredContainer = (f) => {

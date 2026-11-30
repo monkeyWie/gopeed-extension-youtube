@@ -36,6 +36,7 @@ export function captionURL(track) {
   if (
     url.protocol !== 'https:' ||
     url.hostname !== 'www.youtube.com' ||
+    (url.port && url.port !== '443') ||
     url.pathname !== '/api/timedtext' ||
     url.username ||
     url.password

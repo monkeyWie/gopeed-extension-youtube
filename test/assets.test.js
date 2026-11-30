@@ -8,7 +8,6 @@ import { captionURL, formatCaption } from '../src/lib/asset-format.js';
 const source = readFileSync(new URL('../src/lib/assets.js', import.meta.url), 'utf8')
   .replace(/^import .*;\n/gm, '')
   .replace(/^export /gm, '');
-const encoder = new TextEncoder();
 const caption = {
   vss_id: '.en',
   language_code: 'en',
@@ -91,4 +90,17 @@ test('asset streams start lazily and reject oversized responses', async () => {
     oversized.assetBytes({ ...labels, type: 'caption', subtitleFormat: 'vtt' }, new AbortController().signal),
     /size limit/
   );
+});
+
+test('metadata sidecars enforce the same bounded asset size as captions and thumbnails', async () => {
+  const oversized = setup(new Response(vtt), {
+    captions: [],
+    thumbnails: [],
+    metadata: { description: 'x'.repeat(16 * 1024 * 1024) },
+  });
+  await assert.rejects(
+    oversized.assetBytes({ ...labels, type: 'metadata' }, new AbortController().signal),
+    /Metadata exceeds size limit/
+  );
+  assert.equal(oversized.requests.length, 0);
 });

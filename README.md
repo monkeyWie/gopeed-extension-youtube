@@ -71,6 +71,10 @@ Audio-only conversion, embedded subtitles and chapter metadata need the extended
 
 Container selection is stream-copy except for explicit MP3 conversion and MP4 subtitle encoding and chapter metadata; device playback compatibility depends on the source codecs. Availability of captions, audio tracks, thumbnail sizes and chapters depends on YouTube and the video.
 
+### Agent / MCP automation
+
+For AI agents using Gopeed's MCP server, call `resolve_task` with the YouTube URL first, then pass its returned `id` as `rid` to `create_task`. The REST equivalent is `POST /api/v1/resolve` followed by `POST /api/v1/tasks` with the returned `rid`. This invokes the YouTube extension's `onResolve` hook and snapshots the saved global media preferences into the task. Passing a raw `req` directly to `create_task` is a direct-download path and bypasses URL-matching extension resolution. The extension therefore needs no per-download dialog or additional runtime dependency for agent use.
+
 ## Useful Links
 
 - [YouTube.js](https://github.com/LuanRT/YouTube.js)

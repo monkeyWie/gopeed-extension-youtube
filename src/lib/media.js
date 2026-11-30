@@ -8,6 +8,8 @@ export function mediaPreferences(settings = {}) {
     highFrameRate: String(yes(settings.highFrameRate)),
     allowDubbed: String(settings.allowDubbed === true || settings.allowDubbed === 'true'),
     allowAutoDubbed: String(settings.allowAutoDubbed === true || settings.allowAutoDubbed === 'true'),
+    allowDescriptiveAudio: String(settings.allowDescriptiveAudio === true || settings.allowDescriptiveAudio === 'true'),
+    allowSecondaryAudio: String(settings.allowSecondaryAudio === true || settings.allowSecondaryAudio === 'true'),
     subtitleMode: oneOf(settings.subtitleMode, ['off', 'first', 'matching', 'all'], 'off'),
     subtitleLanguages: String(settings.subtitleLanguages || 'en'),
     autoSubtitles: String(yes(settings.autoSubtitles)),
@@ -35,7 +37,7 @@ export function outputSpec(labels) {
       strictAudioContainer: true,
     };
   if (labels.videoFormat === 'mkv')
-    return { extension: 'mkv', contentType: 'video/x-matroska', format: 'mkv', preferMP4: false };
+    return { extension: 'mkv', contentType: 'video/x-matroska', format: 'matroska', preferMP4: false };
   if (labels.videoFormat === 'webm')
     return {
       extension: 'webm',
@@ -95,7 +97,7 @@ export function selectCaptions(tracks = [], p = {}) {
   for (const lang of preferred) {
     const matches = byHuman.filter((t) => {
       const code = language(t.language_code);
-      return code === lang || (!lang.includes('-') && code.startsWith(lang + '-'));
+      return code === lang || code.startsWith(lang + '-');
     });
     add(matches[0]);
     if (p.subtitleMode === 'first' && result.length) break;
@@ -109,7 +111,14 @@ export function thumbnailSpec(items = []) {
     try {
       const u = new URL(t.url);
       const ext = u.pathname.match(/\.(jpg|jpeg|png|webp)$/i)?.[1].toLowerCase();
-      if (u.protocol !== 'https:' || u.username || u.password || !/(^|\.)ytimg\.com$/.test(u.hostname) || !ext)
+      if (
+        u.protocol !== 'https:' ||
+        (u.port && u.port !== '443') ||
+        u.username ||
+        u.password ||
+        !/(^|\.)ytimg\.com$/.test(u.hostname) ||
+        !ext
+      )
         continue;
       valid.push({
         url: u.toString(),
@@ -125,6 +134,7 @@ export function thumbnailSpec(items = []) {
 export function safeFilename(value) {
   // Do not allow user templates or metadata to produce paths.
   let cleaned = String(value || '')
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
     .trim()
     .replace(/[. ]+$/, '');
@@ -146,7 +156,50 @@ export function mediaStem(video, p, playlist = false) {
   const values = { title: video.title, id: video.id, channel: video.channel || '', index: video.index || '' };
   const template = p.filenameTemplate || '{title}';
   const stem = safeFilename(template.replace(/\{(title|id|channel|index)\}/g, (_, key) => String(values[key] || '')));
-  return playlist && !template.includes('{index}') ? String(video.index) + '. ' + stem : stem;
+  return playlist && !template.includes('{index}') ? safeFilename(String(video.index) + '. ' + stem) : stem;
+}
+
+const MAX_CHAPTERS = 512;
+const MAX_CHAPTER_METADATA_BYTES = 100 * 1024;
+const MAX_CHAPTER_TITLE_BYTES = 4096;
+
+function truncateUtf8(value, maxBytes) {
+  const encoder = new TextEncoder();
+  let output = '';
+  let size = 0;
+  for (const character of String(value || 'Chapter')) {
+    const bytes = encoder.encode(character).byteLength;
+    if (size + bytes > maxBytes) break;
+    output += character;
+    size += bytes;
+  }
+  return output || 'Chapter';
+}
+
+export function normalizeChapters(chapters = []) {
+  const encoder = new TextEncoder();
+  const result = [];
+  let previousEnd = 0;
+  let metadataBytes = 0;
+  for (const chapter of chapters.slice(0, MAX_CHAPTERS)) {
+    const startMs = Number(chapter?.startMs);
+    const endMs = Number(chapter?.endMs);
+    if (
+      !Number.isSafeInteger(startMs) ||
+      !Number.isSafeInteger(endMs) ||
+      startMs < previousEnd ||
+      endMs <= startMs ||
+      endMs > 365 * 24 * 60 * 60 * 1000
+    )
+      continue;
+    const normalized = { startMs, endMs, title: truncateUtf8(chapter.title, MAX_CHAPTER_TITLE_BYTES) };
+    const size = encoder.encode(JSON.stringify(normalized)).byteLength;
+    if (metadataBytes + size > MAX_CHAPTER_METADATA_BYTES) break;
+    result.push(normalized);
+    metadataBytes += size;
+    previousEnd = endMs;
+  }
+  return result;
 }
 
 export function publicMetadata(info, id) {
@@ -161,12 +214,12 @@ export function publicMetadata(info, id) {
     }))
     .filter((c) => Number.isSafeInteger(c.startMs) && c.startMs >= 0)
     .sort((a, b) => a.startMs - b.startMs);
-  const chapters = sortedChapters
-    .map((chapter, index) => ({
+  const chapters = normalizeChapters(
+    sortedChapters.map((chapter, index) => ({
       ...chapter,
       endMs: sortedChapters[index + 1]?.startMs ?? durationMs,
     }))
-    .filter((chapter) => Number.isSafeInteger(chapter.endMs) && chapter.endMs > chapter.startMs);
+  );
   return {
     id,
     url: 'https://www.youtube.com/watch?v=' + id,
@@ -190,10 +243,10 @@ export function buildMediaFiles(video, labels, playlist = false) {
   const spec = outputSpec(labels);
   const tracks = selectCaptions(video.captions, labels);
   const embedded =
-    labels.embedSubtitles === 'true' && !spec.audioOnly && ['mp4', 'mkv'].includes(spec.format) ? tracks[0] : null;
+    labels.embedSubtitles === 'true' && !spec.audioOnly && ['mp4', 'matroska'].includes(spec.format) ? tracks[0] : null;
   const chapters =
-    labels.embedChapters === 'true' && !spec.audioOnly && ['mp4', 'mkv'].includes(spec.format)
-      ? (video.metadata?.chapters || []).slice(0, 512)
+    labels.embedChapters === 'true' && !spec.audioOnly && ['mp4', 'matroska'].includes(spec.format)
+      ? normalizeChapters(video.metadata?.chapters || [])
       : [];
   const mergedLabels = {
     ...(embedded

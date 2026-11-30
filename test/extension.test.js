@@ -170,6 +170,8 @@ function setup({
       if (prepareError) throw prepareError;
       calls.sessions++;
       calls.audioPreference = options.audioPreference;
+      calls.allowDescriptiveAudio = options.allowDescriptiveAudio;
+      calls.allowSecondaryAudio = options.allowSecondaryAudio;
       return {
         poTokenExpression: '',
         prepareSession: async (verification) => {
@@ -457,6 +459,8 @@ test('global audio preference is snapshotted and reused on start', async () => {
   await start(env, res);
   await new Response(await env.openers.get(res.files[0].req.url).open()).arrayBuffer();
   assert.equal(env.calls.audioPreference, 'en,original');
+  assert.equal(env.calls.allowDescriptiveAudio, false);
+  assert.equal(env.calls.allowSecondaryAudio, false);
 });
 
 test('older tasks without audio preference retain automatic selection', async () => {
@@ -537,4 +541,32 @@ test('older host gives an explicit upgrade error when chapter embedding is reque
     metadata: { chapters: [{ title: 'Intro', startMs: 0, endMs: 500 }] },
   };
   await assert.rejects(resolve(setup({ video, settings: { embedChapters: true } })), /chapter metadata support/);
+});
+
+test('Matroska preference sends the host-supported format and embeds selected assets', async () => {
+  const video = {
+    id: 'dQw4w9WgXcQ',
+    title: 'Video',
+    captions: [{ vss_id: '.en', language_code: 'en', base_url: 'https://www.youtube.com/api/timedtext?v=1' }],
+    thumbnails: [],
+    metadata: { chapters: [{ title: 'Intro', startMs: 0, endMs: 500 }] },
+  };
+  const env = setup({
+    video,
+    mediaRuntime: true,
+    settings: {
+      videoFormat: 'mkv',
+      subtitleMode: 'first',
+      embedSubtitles: true,
+      embedChapters: true,
+    },
+  });
+  const res = await resolve(env);
+  assert.equal(res.files[0].name, 'Video.mkv');
+  await start(env, res);
+  const merged = env.openers.get(res.files[0].req.url);
+  await new Response(await merged.open()).arrayBuffer();
+  assert.equal(env.calls.mergeFormat, 'matroska');
+  assert.equal(env.calls.withSubtitle, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(env.calls.chapters)), [{ title: 'Intro', startMs: 0, endMs: 500 }]);
 });
