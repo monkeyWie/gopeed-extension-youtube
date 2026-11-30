@@ -9,7 +9,7 @@ vm.runInNewContext(browserSource, browserScope);
 
 const source = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
 class MessageError extends Error {}
-function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', available = true, missingFFmpeg = false, legacyFFmpeg = false, legacyHost = false, prepareError, playlist, streamError, metadataError } = {}) {
+function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', available = true, missingFFmpeg = false, legacyFFmpeg = false, legacyHost = false, prepareError, playlist, streamError, metadataError, settings = {} } = {}) {
   const events = {},
     openers = new Map(),
     revoked = [],
@@ -23,7 +23,7 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
     });
   const gopeed = {
     info: { identity: 'monkeyWie@youtube' },
-    settings: {},
+    settings,
     ...(legacyHost ? {} : { host: { env: { version: '2.0.0-beta.3', os: 'darwin', arch: 'arm64' } } }),
     events: Object.fromEntries(
       ['onResolve', 'onStart', 'onError'].map((name) => [
@@ -103,6 +103,7 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
       assert.equal(options.withPlayer, false);
       if (prepareError) throw prepareError;
       calls.sessions++;
+      calls.audioPreference = options.audioPreference;
       return {
         poTokenExpression: '',
         prepareSession: async (verification) => {
@@ -371,4 +372,22 @@ test('Android uses the shared desktop profile for verification', async () => {
   assert.match(env.calls.webviewOptions[0].userAgent, /Chrome\/151\.0\.0\.0/);
   assert.doesNotMatch(env.calls.webviewOptions[0].userAgent, /Android|Mobile|\bwv\b/);
   assert.equal(env.calls.pageCloses, 1);
+});
+
+test('global audio preference is snapshotted and reused on start', async () => {
+  const settings = { audioPreference: 'en,original' };
+  const env = setup({ settings }), res = await resolve(env);
+  assert.equal(res.files[0].req.labels.audioPreference, 'en,original');
+  settings.audioPreference = 'pl,auto';
+  await start(env, res);
+  await new Response(await env.openers.get(res.files[0].req.url).open()).arrayBuffer();
+  assert.equal(env.calls.audioPreference, 'en,original');
+});
+
+test('older tasks without audio preference retain automatic selection', async () => {
+  const env = setup(), res = await resolve(env);
+  delete res.files[0].req.labels.audioPreference;
+  await start(env, res);
+  await new Response(await env.openers.get(res.files[0].req.url).open()).arrayBuffer();
+  assert.equal(env.calls.audioPreference, 'auto');
 });

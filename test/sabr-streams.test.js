@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { selectAudioFormat } from '../src/lib/sabr/audio.js';
 
 test('merged download opens one SABR session carrying both tracks', async () => {
   const source = readFileSync(new URL('../src/lib/sabr/streams.js', import.meta.url), 'utf8')
@@ -11,7 +12,8 @@ test('merged download opens one SABR session carrying both tracks', async () => 
   let sessions = 0;
   let aborted = 0;
   const video = { itag: 137 };
-  const audio = { itag: 140 };
+  const audio = { itag: 140, audioTrackId: 'en.0', mimeType: 'audio/mp4', language: 'en', isOriginal: true };
+  const dub = { itag: 140, audioTrackId: 'pl.1', mimeType: 'audio/mp4', language: 'pl', isDubbed: true, bitrate: 256000 };
   const videoStream = new ReadableStream();
   const audioStream = new ReadableStream();
   const scope = {
@@ -24,7 +26,7 @@ test('merged download opens one SABR session carrying both tracks', async () => 
     getBrowserUserAgent: async () => 'browser-ua',
     buildSabrFormat: (format) => format,
     selectVideoFormat: () => video,
-    SabrStream: class { selectFormats() { return { videoFormat: video, audioFormat: audio }; } },
+    selectAudioFormat,
     BoundedSabrStream: class {
       constructor() { sessions++; }
       async start(options) { starts.push(options); return { videoStream, audioStream }; }
@@ -38,7 +40,7 @@ test('merged download opens one SABR session carrying both tracks', async () => 
     yt: {
       session: { context: { client: { clientName: 'WEB', clientVersion: 'test' } }, player: { decipher: async (url) => url } },
       getInfo: async () => ({
-        streaming_data: { server_abr_streaming_url: 'https://example.test/sabr', adaptive_formats: [video, audio] },
+        streaming_data: { server_abr_streaming_url: 'https://example.test/sabr', adaptive_formats: [video, dub, audio] },
         player_config: { media_common_config: { media_ustreamer_request_config: { video_playback_ustreamer_config: 'config' } } },
       }),
     },
@@ -48,6 +50,7 @@ test('merged download opens one SABR session carrying both tracks', async () => 
   assert.equal(sessions, 1);
   assert.equal(starts.length, 1);
   assert.equal(starts[0].enabledTrackTypes, 3);
+  assert.equal(starts[0].audioFormat, audio);
   assert.equal(streams.videoStream, videoStream);
   assert.equal(streams.audioStream, audioStream);
   streams.abort();

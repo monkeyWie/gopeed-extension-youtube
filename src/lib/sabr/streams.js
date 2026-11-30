@@ -1,5 +1,5 @@
 import { Constants, Player, Utils } from 'youtubei.js';
-import { SabrStream } from 'googlevideo/sabr-stream';
+import { selectAudioFormat } from './audio.js';
 import { browserFetch, getBrowserUserAgent } from '../browser.js';
 import { BoundedSabrStream } from './bounded-stream.js';
 import { buildSabrFormat, EnabledTrackTypes } from 'googlevideo/utils';
@@ -78,13 +78,16 @@ async function preparePreparedSabrSessionInternal(prepared, poToken) {
     }
   );
 
-  const selector = new SabrStream(sabrConfig);
-  const selectedFormats = selector.selectFormats({
+  const selectedFormats = {
     videoFormat: selectedVideoFormat,
-    preferMP4: !prepared.preferWebM,
-    preferWebM: prepared.preferWebM,
-    preferH264: prepared.preferH264,
-  });
+    audioFormat: selectAudioFormat(adaptiveFormats, prepared.audioPreference, {
+      preferMP4: !prepared.preferWebM,
+      preferWebM: prepared.preferWebM,
+    }),
+  };
+  if (!selectedFormats.audioFormat) {
+    throw new MessageError('No compatible audio track matches Audio Track Preference.');
+  }
 
   const start = async (enabledTrackTypes = EnabledTrackTypes.VIDEO_AND_AUDIO) => {
     const trackUrl = new URL(sabrConfig.serverAbrStreamingUrl);
@@ -154,6 +157,7 @@ export async function prepareSabrStreams({
   preferWebM = false,
   preferH264 = true,
   fallbackToBest = false,
+  audioPreference = 'original,auto',
   withPlayer = true,
 } = {}) {
   if (!input) {
@@ -174,6 +178,7 @@ export async function prepareSabrStreams({
     preferWebM,
     preferH264,
     fallbackToBest,
+    audioPreference,
     poTokenExpression,
     yt,
     open: async (poToken) => await openPreparedSabrStreamsInternal(prepared, poToken),
@@ -211,6 +216,7 @@ export async function openSabrStreams({
   preferWebM = false,
   preferH264 = true,
   fallbackToBest = false,
+  audioPreference = 'original,auto',
 } = {}) {
   if (typeof poToken !== 'string' || poToken.length === 0) {
     throw new MessageError(
@@ -224,6 +230,7 @@ export async function openSabrStreams({
     preferWebM,
     preferH264,
     fallbackToBest,
+    audioPreference,
   });
 
   return await openPreparedSabrStreamsInternal(prepared, poToken);

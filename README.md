@@ -42,6 +42,12 @@ Paste a playlist URL into Gopeed to load its available videos, then select the e
 
 Choose your preferred resolution in the extension settings. Enable **Fallback to Best Quality** to use the highest available quality when your preferred resolution is unavailable.
 
+### Audio Track Preference
+
+Configure a comma-separated priority list once in the extension settings.
+The default `original,auto` prefers original audio as identified by the available YouTube metadata, then falls back to the previous automatic selection. Use e.g. `en,original,auto` to prefer English or `zh-Hans,en,original` to try Simplified Chinese, English, then original audio.
+Omit `auto` to report an error when no compatible track matches. Preferences are stored at task resolution and reused on start/retry, including playlist entries. Existing tasks without the new setting retain automatic selection. The MP4 compatibility policy is unchanged.
+
 ## Useful Links
 
 - [YouTube.js](https://github.com/LuanRT/YouTube.js)

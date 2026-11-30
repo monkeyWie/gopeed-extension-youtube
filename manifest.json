@@ -101,6 +101,13 @@
       "value": true
     },
     {
+      "name": "audioPreference",
+      "title": "Audio Track Preference",
+      "description": "Ordered comma-separated priorities: original, language code (e.g. en or zh-Hans), auto. Omit auto for strict matching.",
+      "type": "string",
+      "value": "original,auto"
+    },
+    {
       "name": "cookie",
       "title": "YouTube Cookie (Optional)",
       "description": "Paste the Cookie request header from YouTube to use your account. Leave empty to download without signing in.",

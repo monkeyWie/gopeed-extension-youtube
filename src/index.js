@@ -98,7 +98,7 @@ function requireRuntime() {
   }
 }
 
-async function prepareSession(input, quality, fallbackToBest, signal) {
+async function prepareSession(input, quality, fallbackToBest, audioPreference, signal) {
   checkCancelled(signal);
   const prepared = await prepareSabrStreams({
     input,
@@ -106,6 +106,7 @@ async function prepareSession(input, quality, fallbackToBest, signal) {
     preferWebM: false,
     preferH264: true,
     fallbackToBest,
+    audioPreference,
     withPlayer: false,
   });
   checkCancelled(signal);
@@ -115,7 +116,7 @@ async function prepareSession(input, quality, fallbackToBest, signal) {
 }
 
 async function createMergedURL(labels) {
-  const { input, quality, fallbackToBest } = labels;
+  const { input, quality, fallbackToBest, audioPreference = 'auto' } = labels;
   return await gopeed.runtime.blob.createObjectURL(
     () => {
       let producer;
@@ -128,7 +129,7 @@ async function createMergedURL(labels) {
       const output = gopeed.runtime.ffmpeg.merge({
         inputs: userFacing(async ({ signal }) => {
           // Inputs download to temporary chunks while FFmpeg waits for capacity.
-          const session = await prepareSession(input, quality, fallbackToBest === 'true', signal);
+          const session = await prepareSession(input, quality, fallbackToBest === 'true', audioPreference, signal);
           if (signal.aborted) throw new Error('Download cancelled');
           producer = await session.openStreams();
           if (signal.aborted || stopped) {
@@ -170,6 +171,7 @@ gopeed.events.onResolve(
     const input = ctx.req.url;
     const quality = String(getSetting('quality', '1080p'));
     const fallbackToBest = getBooleanSetting('fallbackToBest', true);
+    const audioPreference = String(getSetting('audioPreference', 'original,auto'));
     const playlistId = extractPlaylistId(input);
     if (playlistId) {
       const playlist = await resolvePlaylist(playlistId);
@@ -180,6 +182,7 @@ gopeed.events.onResolve(
           input,
           quality,
           fallbackToBest: String(fallbackToBest),
+          audioPreference,
           type: 'merged',
         };
         return {
@@ -197,6 +200,7 @@ gopeed.events.onResolve(
       input,
       quality,
       fallbackToBest: String(fallbackToBest),
+      audioPreference,
       type: 'merged',
     };
     ctx.res = {
