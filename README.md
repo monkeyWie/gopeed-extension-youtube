@@ -67,6 +67,8 @@ All settings are global, snapshotted when a task is resolved, and reused for ret
 | Save Thumbnail / Metadata                 | Optional image and public JSON metadata (including available chapters).       |
 | Filename Template                         | Use {title}, {id}, {channel}, {index}; playlist numbering remains by default. |
 
+Audio-only tasks now use the maintainer-requested generic `ffmpeg.convert({ input, output, signal? })` API: MP3 selects `{ format: 'mp3', audio: { codec: 'mp3' } }`; M4A uses `{ format: 'm4a', audio: { codec: 'copy' } }`; WebM audio uses `{ format: 'webm', audio: { codec: 'copy' } }`. The input callback receives the host AbortSignal and returns the SABR audio stream. Video+audio muxing, subtitle embedding and chapter metadata continue to use the backward-compatible `ffmpeg.merge()` API. The extension detects audio conversion with `typeof ffmpeg.convert === 'function'`; it no longer depends on `convertAudio()`.
+
 Audio-only conversion, embedded subtitles and chapter metadata need the extended host FFmpeg runtime (see [Gopeed PR #1720](https://github.com/GopeedLab/gopeed/pull/1720)). Older hosts retain the default download path, and unsupported operations report an explicit upgrade error. Standalone subtitles, metadata and thumbnails remain separate resources. Media assets are resolved again on retry and restricted to HTTPS YouTube/YouTube image endpoints. No account credentials are saved in task metadata.
 
 Container selection is stream-copy except for explicit MP3 conversion and MP4 subtitle encoding and chapter metadata; device playback compatibility depends on the source codecs. Availability of captions, audio tracks, thumbnail sizes and chapters depends on YouTube and the video.

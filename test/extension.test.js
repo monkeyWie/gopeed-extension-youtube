@@ -89,17 +89,20 @@ function setup({
               ? {
                   supportsSubtitleInput: true,
                   supportsChapters: true,
-                  convertAudio: ({ inputs, format }) => {
-                    calls.audioFormat = format;
+                  convert: ({ input, output }) => {
+                    calls.convertOutput = output;
                     return new ReadableStream({
                       async start(c) {
+                        const lifetime = new AbortController();
                         try {
-                          const sources = await inputs({ signal: new AbortController().signal });
-                          calls.audioInputs = Object.keys(sources);
-                          const data = await new Response(sources.audio).arrayBuffer();
+                          const source = await input({ signal: lifetime.signal });
+                          calls.convertInput = source;
+                          const data = await new Response(source).arrayBuffer();
                           c.enqueue(new Uint8Array(data));
+                          lifetime.abort();
                           c.close();
                         } catch (e) {
+                          lifetime.abort();
                           c.error(e);
                         }
                       },
@@ -480,10 +483,31 @@ test('audio-only output uses typed host conversion and requests no video stream'
   const blob = env.openers.get(res.files[0].req.url);
   assert.equal(blob.options.contentType, 'audio/mpeg');
   assert.equal((await new Response(await blob.open()).arrayBuffer()).byteLength, 2);
-  assert.equal(env.calls.audioFormat, 'mp3');
-  assert.deepEqual(Array.from(env.calls.audioInputs), ['audio']);
+  assert.deepEqual(JSON.parse(JSON.stringify(env.calls.convertOutput)), { format: 'mp3', audio: { codec: 'mp3' } });
+  assert.ok(env.calls.convertInput instanceof ReadableStream);
   assert.equal(env.calls.audioOnlyOpens, 1);
   assert.equal(env.calls.opens, 0);
+});
+
+test('M4A and WebM audio use the generic convert contract with stream copy', async (t) => {
+  for (const [mode, format, codec, contentType] of [
+    ['m4a', 'm4a', 'copy', 'audio/mp4'],
+    ['webm-audio', 'webm', 'copy', 'audio/webm'],
+  ]) {
+    await t.test(mode, async () => {
+      const env = setup({ mediaRuntime: true, settings: { outputMode: mode } });
+      const res = await resolve(env);
+      assert.equal(res.files[0].name.endsWith('.' + (mode === 'm4a' ? 'm4a' : 'webm')), true);
+      await start(env, res);
+      const blob = env.openers.get(res.files[0].req.url);
+      assert.equal(blob.options.contentType, contentType);
+      assert.equal((await new Response(await blob.open()).arrayBuffer()).byteLength, 2);
+      assert.deepEqual(JSON.parse(JSON.stringify(env.calls.convertOutput)), { format, audio: { codec } });
+      assert.ok(env.calls.convertInput instanceof ReadableStream);
+      assert.equal(env.calls.audioOnlyOpens, 1);
+      assert.equal(env.calls.opens, 0);
+    });
+  }
 });
 
 test('older host reports an explicit upgrade error for audio conversion', async () => {

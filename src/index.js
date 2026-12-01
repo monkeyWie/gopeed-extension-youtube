@@ -130,7 +130,7 @@ async function prepareSession(labels, spec, signal) {
 
 function requireMediaOperation(labels) {
   const spec = outputSpec(labels);
-  if (spec.audioOnly && typeof gopeed.runtime.ffmpeg.convertAudio !== 'function') {
+  if (spec.audioOnly && typeof gopeed.runtime.ffmpeg.convert !== 'function') {
     throw new MessageError('Audio-only output requires a Gopeed build with the audio conversion runtime.');
   }
   if (labels.embedCaption === 'true' && gopeed.runtime.ffmpeg.supportsSubtitleInput !== true) {
@@ -157,6 +157,22 @@ async function createMergedURL(labels) {
         stopped = true;
         producer?.abort();
       };
+      if (spec.audioOnly) {
+        return gopeed.runtime.ffmpeg.convert({
+          input: userFacing(async ({ signal }) => {
+            const session = await prepareSession(labels, spec, signal);
+            if (signal.aborted) throw new Error('Download cancelled');
+            producer = await session.openAudioStream();
+            if (signal.aborted || stopped) {
+              producer.abort();
+              throw new Error('Download cancelled');
+            }
+            signal.addEventListener('abort', stop, { once: true });
+            return producer.stream;
+          }),
+          output: { format: spec.format, audio: { codec: spec.audioCodec } },
+        });
+      }
       const options = {
         format: spec.format,
         ...(labels.embedCaption === 'true' ? { withSubtitle: true } : {}),
@@ -165,20 +181,19 @@ async function createMergedURL(labels) {
           // Inputs download to temporary chunks while FFmpeg waits for capacity.
           const session = await prepareSession(labels, spec, signal);
           if (signal.aborted) throw new Error('Download cancelled');
-          producer = spec.audioOnly ? await session.openAudioStream() : await session.openStreams();
+          producer = await session.openStreams();
           if (signal.aborted || stopped) {
             producer.abort();
             throw new Error('Download cancelled');
           }
           signal.addEventListener('abort', stop, { once: true });
-          if (spec.audioOnly) return { audio: producer.stream };
           const inputs = { video: producer.videoStream, audio: producer.audioStream };
           if (labels.embedCaption === 'true')
             inputs.subtitle = assetStream({ ...labels, type: 'caption', subtitleFormat: 'srt' });
           return inputs;
         }),
       };
-      return spec.audioOnly ? gopeed.runtime.ffmpeg.convertAudio(options) : gopeed.runtime.ffmpeg.merge(options);
+      return gopeed.runtime.ffmpeg.merge(options);
     },
     { contentType: spec.contentType, range: false }
   );

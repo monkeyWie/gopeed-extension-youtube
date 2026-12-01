@@ -24,15 +24,30 @@ export function mediaPreferences(settings = {}) {
 
 export function outputSpec(labels) {
   if (labels.outputMode === 'm4a')
-    return { extension: 'm4a', contentType: 'audio/mp4', format: 'mp4', audioOnly: true, strictAudioContainer: true };
+    return {
+      extension: 'm4a',
+      contentType: 'audio/mp4',
+      format: 'm4a',
+      audioOnly: true,
+      audioCodec: 'copy',
+      strictAudioContainer: true,
+    };
   if (labels.outputMode === 'mp3')
-    return { extension: 'mp3', contentType: 'audio/mpeg', format: 'mp3', audioOnly: true, preferMP4: false };
+    return {
+      extension: 'mp3',
+      contentType: 'audio/mpeg',
+      format: 'mp3',
+      audioOnly: true,
+      audioCodec: 'mp3',
+      preferMP4: false,
+    };
   if (labels.outputMode === 'webm-audio')
     return {
       extension: 'webm',
       contentType: 'audio/webm',
       format: 'webm',
       audioOnly: true,
+      audioCodec: 'copy',
       preferWebM: true,
       strictAudioContainer: true,
     };

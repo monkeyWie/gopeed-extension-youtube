@@ -73,7 +73,7 @@ test('caption priorities prefer manual tracks, deduplicate and respect opt-in', 
 
 test('output formats and capabilities are selected without changing the default', () => {
   for (const [mode, extension, format] of [
-    ['m4a', 'm4a', 'mp4'],
+    ['m4a', 'm4a', 'm4a'],
     ['mp3', 'mp3', 'mp3'],
     ['webm-audio', 'webm', 'webm'],
   ]) {
@@ -83,6 +83,9 @@ test('output formats and capabilities are selected without changing the default'
     assert.equal(spec.audioOnly, true);
     if (mode === 'm4a' || mode === 'webm-audio') assert.equal(spec.strictAudioContainer, true);
   }
+  assert.equal(outputSpec(mediaPreferences({ outputMode: 'm4a' })).audioCodec, 'copy');
+  assert.equal(outputSpec(mediaPreferences({ outputMode: 'mp3' })).audioCodec, 'mp3');
+  assert.equal(outputSpec(mediaPreferences({ outputMode: 'webm-audio' })).audioCodec, 'copy');
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'force-mp4' })).forceMP4, true);
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'force-mp4' })).strictAudioContainer, true);
   assert.equal(outputSpec(mediaPreferences({ videoFormat: 'mkv' })).format, 'matroska');
