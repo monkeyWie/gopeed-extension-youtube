@@ -75,7 +75,42 @@ Container selection is stream-copy except for explicit MP3 conversion and MP4 su
 
 ### Agent / MCP automation
 
-For AI agents using Gopeed's MCP server, call `resolve_task` with the YouTube URL first, then pass its returned `id` as `rid` to `create_task`. The REST equivalent is `POST /api/v1/resolve` followed by `POST /api/v1/tasks` with the returned `rid`. This invokes the YouTube extension's `onResolve` hook and snapshots the saved global media preferences into the task. Passing a raw `req` directly to `create_task` is a direct-download path and bypasses URL-matching extension resolution. The extension therefore needs no per-download dialog or additional runtime dependency for agent use.
+When an AI agent receives a YouTube URL, it must call Gopeed MCP `resolve_task` first. The extension's `onResolve` returns independent media resources in `res.files` (video/audio and optional subtitle/metadata assets); it may not return a resource `id`.
+
+- If the resolve result contains an `id`, create the task with `create_task({ rid: result.id, opts: ... })`. For a multi-file BitTorrent resource, `opts.selectFiles` contains the selected original file indexes.
+- If the result contains `res.files` without an `id`, let the user select the desired resources, then call `create_task` once per selected file with the complete `file.req` and `opts: { name: file.name }`.
+- **Pass `file.req` through unchanged.** Do not rebuild it from `file.req.url` or copy only the URL. The video and subtitle requests can use the same URL; their `labels` tell the extension which media operation to run. Dropping labels can turn a subtitle task into the wrong operation or make it fail.
+
+Example MCP flow:
+
+```js
+const result = await resolve_task({ req: { url: youtubeUrl } });
+
+if (result.id) {
+  await create_task({ rid: result.id, opts: taskOptions });
+} else {
+  const selectedFiles = result.res.files.filter((file) => userSelected(file));
+  for (const file of selectedFiles) {
+    await create_task({ req: file.req, opts: { name: file.name } });
+  }
+}
+```
+
+For REST clients, send the selected independent files in one `POST /api/v1/tasks/batch` request. Preserve each complete request object:
+
+```js
+const reqs = selectedFiles.map((file) => ({
+  req: file.req, // preserve labels and all other fields
+  opts: { name: file.name },
+}));
+await fetch(`${baseUrl}/api/v1/tasks/batch`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ reqs }),
+});
+```
+
+For a resource-ID result, use `{ "rid": result.id, "opts": { "selectFiles": [/* original indexes */] } }` as a batch member. The same `rid`/`req` distinction applies to other Gopeed extensions. Calling `create_task` with a newly constructed raw URL before resolving it bypasses the extension's URL-matching `onResolve` flow.
 
 ## Useful Links
 
