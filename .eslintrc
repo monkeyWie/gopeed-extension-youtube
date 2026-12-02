@@ -1,24 +1,18 @@
 {
-  "ignorePatterns": [
-    "node_modules/",
-    "dist/"
-  ],
+  "ignorePatterns": ["node_modules/", "dist/"],
   "parserOptions": {
     "ecmaVersion": "latest",
     "sourceType": "module"
   },
-  "extends": [
-    "eslint:recommended"
-  ],
-  "plugins": [
-    "prettier"
-  ],
+  "extends": ["eslint:recommended"],
+  "plugins": ["prettier"],
   "rules": {
     "prettier/prettier": "error"
   },
   "env": {
     "browser": true,
-    "node": true
+    "node": true,
+    "es2021": true
   },
   "globals": {
     "gopeed": true,
