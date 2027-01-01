@@ -202,7 +202,7 @@ function compareByPreferences(a, b, preferences = {}) {
   return Number(a?.itag ?? 0) - Number(b?.itag ?? 0);
 }
 
-function getAvailableResolutions(formats) {
+export function getAvailableResolutions(formats) {
   const values = new Set();
 
   for (const format of formats) {

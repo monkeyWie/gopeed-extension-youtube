@@ -1,10 +1,10 @@
 {
   "name": "youtube",
   "author": "monkeyWie",
-  "title": "Youtube",
+  "title": "YouTube",
   "description": "Download YouTube videos, playlists, and Shorts in up to 8K quality when available.",
   "icon": "icon.png",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "homepage": "https://github.com/monkeyWie/gopeed-extension-youtube",
   "repository": {
     "url": "https://github.com/monkeyWie/gopeed-extension-youtube"
@@ -107,5 +107,108 @@
       "type": "string",
       "value": ""
     }
-  ]
+  ],
+  "browser": {
+    "anchors": [
+      {
+        "id": "video",
+        "urls": [
+          "*://*.youtube.com/watch/*",
+          "*://youtu.be/*"
+        ],
+        "mounts": [
+          {
+            "selector": "ytd-watch-metadata #top-level-buttons-computed",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "ytd-watch-metadata #actions",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "ytm-slim-video-action-bar-renderer",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "#above-the-fold #title",
+            "placement": "afterbegin"
+          },
+          {
+            "placement": "bottom-right",
+            "offset": {
+              "x": -24,
+              "y": -72
+            }
+          }
+        ],
+        "title": "Download video",
+        "mode": "options",
+        "style": "height: 36px; padding: 0 14px; border-radius: 18px; border: none; box-shadow: none; background-color: #272727; color: #ffffff; --icon-color: currentColor; --icon-size: 18px; font-size: 14px; font-weight: 500;"
+      },
+      {
+        "id": "short",
+        "urls": [
+          "*://*.youtube.com/shorts/*"
+        ],
+        "mounts": [
+          {
+            "selector": "ytd-reel-video-renderer[is-active] #actions",
+            "placement": "beforeend"
+          },
+          {
+            "selector": "ytm-reel-player-overlay-renderer .reel-player-overlay-actions",
+            "placement": "beforeend"
+          },
+          {
+            "placement": "bottom-right",
+            "offset": {
+              "x": -24,
+              "y": -72
+            }
+          }
+        ],
+        "title": "Download Short",
+        "mode": "options",
+        "style": "height: 36px; padding: 0 14px; border-radius: 18px; border: none; box-shadow: none; background-color: #272727; color: #ffffff; --icon-color: currentColor; --icon-size: 18px; font-size: 14px; font-weight: 500;"
+      },
+      {
+        "id": "playlist",
+        "urls": [
+          "*://*.youtube.com/playlist*"
+        ],
+        "mounts": [
+          {
+            "selector": "ytd-playlist-header-renderer #buttons",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "yt-page-header-renderer .yt-page-header-view-model__actions",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "ytd-playlist-sidebar-primary-info-renderer #menu",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "ytm-playlist-header-renderer",
+            "placement": "afterbegin"
+          },
+          {
+            "selector": "ytd-browse[page-subtype='playlist'] #header",
+            "placement": "afterbegin"
+          },
+          {
+            "placement": "bottom-right",
+            "offset": {
+              "x": -24,
+              "y": -72
+            }
+          }
+        ],
+        "title": "Download playlist",
+        "mode": "picker",
+        "style": "height: 36px; padding: 0 14px; border-radius: 18px; border: none; box-shadow: none; background-color: #272727; color: #ffffff; --icon-color: currentColor; --icon-size: 18px; font-size: 14px; font-weight: 500;"
+      }
+    ]
+  }
 }

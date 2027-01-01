@@ -103,6 +103,7 @@ function setup({ browserUA = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15', ava
       assert.equal(options.withPlayer, false);
       if (prepareError) throw prepareError;
       calls.sessions++;
+      calls.preferences = options;
       return {
         poTokenExpression: '',
         prepareSession: async (verification) => {
@@ -371,4 +372,16 @@ test('Android uses the shared desktop profile for verification', async () => {
   assert.match(env.calls.webviewOptions[0].userAgent, /Chrome\/151\.0\.0\.0/);
   assert.doesNotMatch(env.calls.webviewOptions[0].userAgent, /Android|Mobile|\bwv\b/);
   assert.equal(env.calls.pageCloses, 1);
+});
+
+test('per-file browser choices reach the SABR session, including explicit false', async () => {
+  const env = setup();
+  const res = await resolve(env);
+  const file = res.files[0];
+  assert.deepEqual(Array.from(file.options, (option) => option.name), ['quality', 'fallbackToBest']);
+  file.req.extension.options = { quality: '720p', fallbackToBest: false };
+  await start(env, res);
+  await new Response(await env.openers.get(file.req.url).open()).arrayBuffer();
+  assert.equal(env.calls.preferences.quality, '720p');
+  assert.equal(env.calls.preferences.fallbackToBest, false);
 });

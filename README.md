@@ -2,6 +2,8 @@
 
 Download YouTube videos and playlists with [Gopeed](https://gopeed.com).
 
+Use the Gopeed button on videos and Shorts to choose quality, or on playlists to select videos. Browser buttons require Gopeed 2.1.0+ and the Gopeed browser extension 2.0.0+. Pasting links in Gopeed still works.
+
 > Requires Gopeed version >= 2.0.0.
 
 ## Features

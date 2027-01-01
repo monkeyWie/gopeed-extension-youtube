@@ -149,7 +149,12 @@ async function refreshMergedURL(task) {
   requireRuntime();
   const req = task.meta.req;
   const previous = req.url;
-  const next = await createMergedURL(req.labels);
+  const selected = req.extension?.options ?? {};
+  const next = await createMergedURL({
+    ...req.labels,
+    quality: selected.quality ?? req.labels.quality,
+    fallbackToBest: String(selected.fallbackToBest ?? req.labels.fallbackToBest),
+  });
   try {
     await task.setUrl(next);
   } catch (error) {
@@ -163,6 +168,56 @@ async function refreshMergedURL(task) {
   }
 }
 
+// Playlist entries only include listing metadata. Keep quality a preference
+// until SABR opens that video, without fetching every player during preview.
+const preferredResolutions = ['4320p', '2160p', '1440p', '1080p', '720p', '480p', '360p'];
+
+function downloadFields(resolutions, defaults = {}) {
+  const known = resolutions?.length > 0;
+  return [
+    {
+      name: 'quality',
+      title: known ? 'Video quality' : 'Preferred quality',
+      type: 'string',
+      required: true,
+      value: defaults.quality,
+      options: [
+        { label: 'Best', value: 'best' },
+        ...(known ? resolutions : preferredResolutions).map((value) => ({ label: value, value })),
+        { label: 'Lowest', value: 'lowest' },
+      ],
+    },
+    {
+      name: 'fallbackToBest',
+      title: 'Use best quality if unavailable',
+      type: 'boolean',
+      value: defaults.fallbackToBest,
+    },
+  ];
+}
+
+function videoFile(video, input, quality, fallbackToBest) {
+  const { id, title, resolutions, index } = video;
+  const unavailable = resolutions?.length && !['best', 'lowest', ...resolutions].includes(quality);
+  const defaults = {
+    ...(!unavailable || fallbackToBest ? { quality: unavailable ? 'best' : quality } : {}),
+    fallbackToBest,
+  };
+  const labels = {
+    [gopeed.info.identity]: '1',
+    input,
+    quality,
+    fallbackToBest: String(fallbackToBest),
+    type: 'merged',
+  };
+  return {
+    name: `${index ? index + '. ' : ''}${sanitizeFileName(title)}.mp4`,
+    req: { url: input, rawUrl: input, labels, extension: { options: defaults } },
+    options: downloadFields(resolutions, defaults),
+    ...(id ? { thumbnail: `https://i.ytimg.com/vi/${id}/default.jpg` } : {}),
+  };
+}
+
 gopeed.events.onResolve(
   userFacing(async (ctx) => {
     requireHostVersion();
@@ -173,36 +228,15 @@ gopeed.events.onResolve(
     const playlistId = extractPlaylistId(input);
     if (playlistId) {
       const playlist = await resolvePlaylist(playlistId);
-      const files = playlist.videos.map((video) => {
-        const input = `https://www.youtube.com/watch?v=${video.id}`;
-        const labels = {
-          [gopeed.info.identity]: '1',
-          input,
-          quality,
-          fallbackToBest: String(fallbackToBest),
-          type: 'merged',
-        };
-        return {
-          name: `${video.index}. ${sanitizeFileName(video.title)}.mp4`,
-          req: { url: input, rawUrl: input, labels },
-        };
-      });
-      ctx.res = { name: sanitizeFileName(playlist.title), range: false, files };
+      const files = playlist.videos.map((video) =>
+        videoFile(video, `https://www.youtube.com/watch?v=${video.id}`, quality, fallbackToBest)
+      );
+      ctx.res = { name: sanitizeFileName(playlist.title), range: false, options: downloadFields(), files };
       return;
     }
 
-    const { title } = await resolveVideo(input);
-    const labels = {
-      [gopeed.info.identity]: '1',
-      input,
-      quality,
-      fallbackToBest: String(fallbackToBest),
-      type: 'merged',
-    };
-    ctx.res = {
-      range: false,
-      files: [{ name: `${sanitizeFileName(title)}.mp4`, req: { url: input, rawUrl: input, labels } }],
-    };
+    const video = await resolveVideo(input);
+    ctx.res = { range: false, files: [videoFile(video, input, quality, fallbackToBest)] };
   })
 );
 
