@@ -48,3 +48,14 @@ Choose your preferred resolution in the extension settings. Enable **Fallback to
 
 - [YouTube.js](https://github.com/LuanRT/YouTube.js)
 - [How to develop a gopeed extension](https://docs.gopeed.com/dev-extension.html)
+
+## Development
+
+Use Node.js 22.12+ and pnpm 10. Rspack emits `dist/index.js`. The optional smoke test resolves a live public URL with Gopeed. Set `GOPEED_CLI` to use a local binary. The build first compiles the WebView script into `.generated/` and embeds it in the extension bundle.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm test
+pnpm smoke "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+```

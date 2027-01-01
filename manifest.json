@@ -4,7 +4,7 @@
   "title": "YouTube",
   "description": "Download YouTube videos, playlists, and Shorts in up to 8K quality when available.",
   "icon": "icon.png",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "homepage": "https://github.com/monkeyWie/gopeed-extension-youtube",
   "repository": {
     "url": "https://github.com/monkeyWie/gopeed-extension-youtube"
